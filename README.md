@@ -217,3 +217,194 @@ Create one Grafana alert rule:
 5. HPA is not required in this Set B paper.
 6. Use the cluster's default StorageClass for PVC provisioning where available. If dynamic provisioning is unavailable, assess the PVC manifest and documented storage limitation fairly.
 7. Award marks for working, verifiable configurations rather than the mere presence of YAML files.
+
+---
+
+# Solution Submission
+
+| Particular | Details |
+|---|---|
+| Student Name | ANUSHKA GAUR |
+| Program / Section | AIML A |
+| University Roll Number | 202401100400043 |
+| Subject | SSED (AI316B) — ESE Set B |
+| Forked Repository | https://github.com/ANUSHKA23112368/SSED-ESE-Set-B |
+| Pull Request | ANUSHKA GAUR-AIML A -202401100400043-ESE-PR |
+
+## Architecture
+
+```
+User -> Frontend Service (NodePort 30080 / Ingress food-ordering.local)
+          -> Frontend Pod (Nginx + Angular build)
+               -> /api/* proxy -> Backend Service (ClusterIP backend:8080)
+                                   -> Backend Pod (Spring Boot)
+                                        -> MySQL Service (ClusterIP mysql:3306)
+                                             -> MySQL Pod + PVC mysql-data (1Gi)
+Prometheus (30090) scrapes backend.food-ordering.svc.cluster.local:8080/actuator/prometheus
+Grafana (30030) uses Prometheus as data source for dashboard and alert rule
+```
+
+All resources are in Namespace `food-ordering`.
+
+## Q1 — Containerization and Kubernetes Deployment
+
+### Docker images (multi-stage)
+
+| Image | Dockerfile | Build stage | Runtime stage |
+|---|---|---|---|
+| `anushka23112368/food-api:1.0.0` | `backend/Dockerfile` | `maven:3.9-eclipse-temurin-17` | `eclipse-temurin:17-jre` |
+| `anushka23112368/food-ui:1.0.0` | `frontend/Dockerfile` | `node:20-alpine` | `nginx:1.27-alpine` |
+
+Registry link (after push): https://hub.docker.com/u/anushka23112368
+
+> Note: run `docker login` with your Docker Hub account before `docker push`. The images were built and tested locally in a Kind cluster; push them to Docker Hub to publish the registry links.
+
+### Build and push commands
+
+```bash
+cd backend
+docker build -t anushka23112368/food-api:1.0.0 .
+cd ../frontend
+docker build -t anushka23112368/food-ui:1.0.0 .
+
+docker login
+docker push anushka23112368/food-api:1.0.0
+docker push anushka23112368/food-ui:1.0.0
+```
+
+MySQL connection is configured with environment variables: `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`. The URL uses the Kubernetes Service DNS name `mysql.food-ordering.svc.cluster.local`.
+
+### Deploy to Kubernetes
+
+Manifests are in `k8s/`:
+
+| File | Contents |
+|---|---|
+| `00-namespace.yaml` | Namespace `food-ordering` |
+| `01-configmap.yaml` | ConfigMap `food-config` (DB_HOST, DB_PORT, DB_NAME, APP_PORT) |
+| `02-secret.yaml` | Secret `mysql-secret` (MySQL credentials) |
+| `03-database-pvc.yaml` | PVC `mysql-data` (1Gi, default StorageClass) |
+| `04-database.yaml` | MySQL Deployment + ClusterIP Service `mysql` |
+| `05-backend.yaml` | Backend Deployment (2 replicas, CPU/memory requests+limits, `/health` liveness+readiness probes) + ClusterIP Service `backend` |
+| `06-frontend.yaml` | Frontend Deployment (2 replicas, resources, probes) + NodePort Service `frontend` (30080) |
+| `07-ingress.yaml` | Ingress `food-ordering.local` -> `frontend:80` (needs an Ingress controller) |
+| `08-prometheus.yaml` | Prometheus ConfigMap, Deployment and NodePort Service (30090) |
+| `09-grafana.yaml` | Grafana provisioning ConfigMaps (datasource, dashboard, alert rule), Deployment and NodePort Service (30030) |
+
+```bash
+kubectl apply -f k8s/00-namespace.yaml
+kubectl apply -f k8s/01-configmap.yaml -f k8s/02-secret.yaml -f k8s/03-database-pvc.yaml
+kubectl apply -f k8s/04-database.yaml -f k8s/05-backend.yaml -f k8s/06-frontend.yaml
+kubectl apply -f k8s/07-ingress.yaml
+kubectl apply -f k8s/08-prometheus.yaml -f k8s/09-grafana.yaml
+```
+
+For a local Kind cluster, load the images instead of pulling them:
+
+```bash
+kind load docker-image anushka23112368/food-api:1.0.0 anushka23112368/food-ui:1.0.0 --name food-ordering
+```
+
+### Application URLs
+
+- Frontend (NodePort): http://localhost:30080
+- Frontend via port-forward: `kubectl port-forward -n food-ordering svc/frontend 8080:80` -> http://localhost:8080
+- Backend API (port-forward): `kubectl port-forward -n food-ordering svc/backend 8081:8080` -> http://localhost:8081/api/menu
+- Ingress (with NGINX Ingress Controller): http://food-ordering.local (map `127.0.0.1 food-ordering.local` in hosts file)
+- Prometheus: http://localhost:30090
+- Grafana: http://localhost:30030 (admin / admin123)
+
+### Verification
+
+```bash
+kubectl get pods -n food-ordering
+kubectl get svc -n food-ordering
+kubectl get pvc -n food-ordering
+kubectl get ingress -n food-ordering
+
+curl http://localhost:30080/api/menu
+curl -X POST http://localhost:30080/api/orders -H "Content-Type: application/json" -d '{"items":[{"id":1,"name":"Margherita Pizza","price":249}]}'
+curl http://localhost:8081/health
+```
+
+## Q2 — Monitoring, Dashboarding and Alerting
+
+### Application metrics
+
+`backend/pom.xml` includes `spring-boot-starter-actuator` and `micrometer-registry-prometheus`. `application.properties` exposes the `health`, `info` and `prometheus` endpoints. Metrics are available at `/actuator/prometheus`.
+
+```bash
+curl http://localhost:30080/actuator/prometheus
+```
+
+### Prometheus
+
+`prometheus/prometheus.yml` (also embedded in `k8s/08-prometheus.yaml` ConfigMap) scrapes job `food-ordering-spring` at `backend.food-ordering.svc.cluster.local:8080` with `metrics_path: /actuator/prometheus` every 10s. Check the target status at http://localhost:30090/targets (must be `UP`).
+
+### PromQL queries
+
+1. HTTP request rate:
+   ```promql
+   sum(rate(http_server_requests_seconds_count{job="food-ordering-spring"}[5m]))
+   ```
+   Shows the total HTTP requests per second handled by the backend over the last 5 minutes.
+2. 95th percentile response latency:
+   ```promql
+   histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="food-ordering-spring"}[5m])))
+   ```
+   Shows the response time in seconds below which 95% of requests complete.
+3. HTTP 5xx response rate:
+   ```promql
+   sum(rate(http_server_requests_seconds_count{job="food-ordering-spring",status=~"5.."}[5m]))
+   ```
+   Shows the rate of server errors (5xx) per second.
+
+### Grafana dashboard
+
+The dashboard export is `grafana/dashboard.json` and is provisioned by `k8s/09-grafana.yaml`. Dashboard name: **Food Ordering Application Performance**. Panels:
+
+1. HTTP Request Rate (timeseries) — Query 1.
+2. 95th Percentile HTTP Response Latency (timeseries, 1s threshold line) — Query 2.
+3. HTTP 5xx Response Rate (timeseries) — Query 3.
+4. Backend Pod Availability (stat) — `kube_deployment_status_replicas_available{namespace="food-ordering",deployment="backend"}` (needs kube-state-metrics).
+5. Backend Scrape Targets UP (stat) — `sum(up{job="food-ordering-spring"})` (works without kube-state-metrics).
+
+Dashboard URL: http://localhost:30030/d/food-ordering-perf
+
+### Alert rule
+
+Provisioned from `grafana/alert-rule-latency.yaml` (folder **Food Ordering Alerts**, evaluation interval 1 minute):
+
+- Rule: **Food Ordering API P95 Latency Above 1s**
+- Condition: P95 latency from Query 2 is greater than 1 second, pending for 2 minutes.
+- False-alert protection: the expression only returns a latency value when the request rate is above 0.01 req/sec; otherwise it returns 0. Idle periods do not trigger the alert.
+- No external email notification is configured. Evaluate it in Grafana at http://localhost:30030/alerting/list.
+
+For a controlled test, generate traffic while adding delay, or lower the threshold temporarily; the rule shows Pending then Firing after 2 minutes above 1s.
+
+### Reproduce monitoring
+
+```bash
+kubectl apply -f k8s/08-prometheus.yaml
+kubectl apply -f k8s/09-grafana.yaml
+kubectl get pods -n food-ordering
+# open Prometheus targets: http://localhost:30090/targets
+# open Grafana dashboard: http://localhost:30030/d/food-ordering-perf
+# open Grafana alerts:    http://localhost:30030/alerting/list
+```
+
+## Verification Evidence (Local Kind Cluster)
+
+Tested on 18 December 2026 with Kind v0.25.0 (Kubernetes v1.31.2) and Docker Desktop.
+
+- `kubectl get pods -n food-ordering`: backend (2/2), frontend (2/2), mysql (1/1), prometheus (1/1), grafana (1/1) all `Running` and `Ready`.
+- `kubectl get pvc -n food-ordering`: `mysql-data` status `Bound`, StorageClass `standard`, 1Gi.
+- Services: `backend` ClusterIP 8080, `mysql` ClusterIP 3306, `frontend` NodePort 80:30080, `prometheus` NodePort 9090:30090, `grafana` NodePort 3000:30030.
+- Frontend returned HTTP 200 and the menu loaded through the frontend proxy: `[{"price":249,"name":"Margherita Pizza","id":1},{"price":129,"name":"Veg Burger","id":2},{"price":199,"name":"Pasta Alfredo","id":3}]`.
+- Demo order through the frontend proxy returned `{"message":"Demo order received","orderId":"FOOD-...","items":[...]}`.
+- `/actuator/prometheus` exposed 9 `http_server_requests_seconds` metric families.
+- Prometheus targets: `food-ordering-spring` -> `backend.food-ordering.svc.cluster.local:8080/actuator/prometheus` health `up`; `prometheus` health `up`.
+- Grafana dashboard `Food Ordering Application Performance` provisioned with 5 panels; alert rule `Food Ordering API P95 Latency Above 1s` provisioned, evaluation health `ok`, state `inactive` (normal) with no errors.
+
+Note: the `07-ingress.yaml` manifest was validated with `kubectl apply --dry-run=client`; it needs an NGINX Ingress Controller in the cluster. The NodePort Service works without it.
+
