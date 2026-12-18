@@ -252,14 +252,14 @@ All resources are in Namespace `food-ordering`.
 
 | Image | Dockerfile | Build stage | Runtime stage |
 |---|---|---|---|
-| `anushka2311/food-api:1.0.0` | `backend/Dockerfile` | `maven:3.9-eclipse-temurin-17` | `eclipse-temurin:17-jre` |
+| `anushka2311/food-api:1.0.1` | `backend/Dockerfile` | `maven:3.9-eclipse-temurin-17` | `eclipse-temurin:17-jre` |
 | `anushka2311/food-ui:1.0.0` | `frontend/Dockerfile` | `node:20-alpine` | `nginx:1.27-alpine` |
 
 Registry link: https://hub.docker.com/u/anushka2311
 
 Both images are pushed to Docker Hub:
 
-- `anushka2311/food-api:1.0.0` — digest `sha256:e9dfbff058aabea0d52611d1f33c1d3e2b46474f47401c7e1a7ae402cead255f`
+- `anushka2311/food-api:1.0.1` — digest `sha256:8c58f90689289a392c73486d18d50211889892558a96d29f25ddaa6b5587ff96`
 - `anushka2311/food-ui:1.0.0` — digest `sha256:5d8c26be9eb664609505e5db99e12f4c3a1d4377c5dbdbcc3ed1f9b64e65588d`
 
 > Note: run `docker login` with your Docker Hub account before `docker push`. The images were also loaded into a local Kind cluster and tested there.
@@ -268,12 +268,12 @@ Both images are pushed to Docker Hub:
 
 ```bash
 cd backend
-docker build -t anushka2311/food-api:1.0.0 .
+docker build -t anushka2311/food-api:1.0.1 .
 cd ../frontend
 docker build -t anushka2311/food-ui:1.0.0 .
 
 docker login
-docker push anushka2311/food-api:1.0.0
+docker push anushka2311/food-api:1.0.1
 docker push anushka2311/food-ui:1.0.0
 ```
 
@@ -307,7 +307,7 @@ kubectl apply -f k8s/08-prometheus.yaml -f k8s/09-grafana.yaml
 For a local Kind cluster, load the images instead of pulling them:
 
 ```bash
-kind load docker-image anushka2311/food-api:1.0.0 anushka2311/food-ui:1.0.0 --name food-ordering
+kind load docker-image anushka2311/food-api:1.0.1 anushka2311/food-ui:1.0.0 --name food-ordering
 ```
 
 ### Application URLs
@@ -336,7 +336,7 @@ curl http://localhost:8081/health
 
 ### Application metrics
 
-`backend/pom.xml` includes `spring-boot-starter-actuator` and `micrometer-registry-prometheus`. `application.properties` exposes the `health`, `info` and `prometheus` endpoints. Metrics are available at `/actuator/prometheus`.
+`backend/pom.xml` includes `spring-boot-starter-actuator` and `micrometer-registry-prometheus`. `application.properties` exposes the `health`, `info` and `prometheus` endpoints, and sets `management.metrics.distribution.percentiles-histogram.http.server.requests=true` so the backend publishes `http_server_requests_seconds_bucket` histogram buckets. The buckets are required for `histogram_quantile` (P95 latency dashboard panel and alert rule). Metrics are available at `/actuator/prometheus`.
 
 ```bash
 curl http://localhost:30080/actuator/prometheus
@@ -344,7 +344,13 @@ curl http://localhost:30080/actuator/prometheus
 
 ### Prometheus
 
-`prometheus/prometheus.yml` (also embedded in `k8s/08-prometheus.yaml` ConfigMap) scrapes job `food-ordering-spring` at `backend.food-ordering.svc.cluster.local:8080` with `metrics_path: /actuator/prometheus` every 10s. Check the target status at http://localhost:30090/targets (must be `UP`).
+`prometheus/prometheus.yml` (also embedded in `k8s/08-prometheus.yaml` ConfigMap) contains three scrape jobs:
+
+- `food-ordering-spring`: scrapes the backend Service at `backend.food-ordering.svc.cluster.local:8080/actuator/prometheus` every 10s.
+- `food-ordering-spring-pods`: uses DNS service discovery on the `backend-headless` headless Service to scrape each backend pod (`/actuator/prometheus`, port 8080). This gives per-pod `up` metrics for the pod availability panel without kube-state-metrics.
+- `prometheus`: scrapes Prometheus itself at `localhost:9090/metrics`.
+
+Check the target status at http://localhost:30090/targets (all targets must be `UP`).
 
 ### PromQL queries
 
@@ -369,10 +375,10 @@ curl http://localhost:30080/actuator/prometheus
 The dashboard export is `grafana/dashboard.json` and is provisioned by `k8s/09-grafana.yaml`. Dashboard name: **Food Ordering Application Performance**. Panels:
 
 1. HTTP Request Rate (timeseries) — Query 1.
-2. 95th Percentile HTTP Response Latency (timeseries, 1s threshold line) — Query 2.
-3. HTTP 5xx Response Rate (timeseries) — Query 3.
-4. Backend Pod Availability (stat) — `kube_deployment_status_replicas_available{namespace="food-ordering",deployment="backend"}` (needs kube-state-metrics).
-5. Backend Scrape Targets UP (stat) — `sum(up{job="food-ordering-spring"})` (works without kube-state-metrics).
+2. 95th Percentile HTTP Response Latency (timeseries, 1s threshold line) — Query 2 (uses `http_server_requests_seconds_bucket`, enabled by the percentile-histogram setting).
+3. HTTP 5xx Response Rate (timeseries) — Query 3 with `or on() vector(0)` so the panel renders 0 when no 5xx errors occurred.
+4. Backend Pod Availability (stat) — `sum(up{job="food-ordering-spring-pods"})`: number of backend pod scrape targets that are UP, discovered through the `backend-headless` Service. kube-state-metrics is not installed, so pod availability is derived from per-pod Prometheus scrape health.
+5. Backend Scrape Targets UP (stat) — `sum(up{job="food-ordering-spring"})` (the backend Service scrape target).
 
 Dashboard URL: http://localhost:30030/d/food-ordering-perf
 
@@ -407,9 +413,9 @@ Tested on 18 December 2026 with Kind v0.25.0 (Kubernetes v1.31.2) and Docker Des
 - Services: `backend` ClusterIP 8080, `mysql` ClusterIP 3306, `frontend` NodePort 80:30080, `prometheus` NodePort 9090:30090, `grafana` NodePort 3000:30030.
 - Frontend returned HTTP 200 and the menu loaded through the frontend proxy: `[{"price":249,"name":"Margherita Pizza","id":1},{"price":129,"name":"Veg Burger","id":2},{"price":199,"name":"Pasta Alfredo","id":3}]`.
 - Demo order through the frontend proxy returned `{"message":"Demo order received","orderId":"FOOD-...","items":[...]}`.
-- `/actuator/prometheus` exposed 9 `http_server_requests_seconds` metric families.
-- Prometheus targets: `food-ordering-spring` -> `backend.food-ordering.svc.cluster.local:8080/actuator/prometheus` health `up`; `prometheus` health `up`.
-- Grafana dashboard `Food Ordering Application Performance` provisioned with 5 panels; alert rule `Food Ordering API P95 Latency Above 1s` provisioned, evaluation health `ok`, state `inactive` (normal) with no errors.
+- `/actuator/prometheus` exposes `http_server_requests_seconds` metrics and histogram buckets (`http_server_requests_seconds_bucket`), so the P95 query returns data (for example `0.0688` seconds at low load).
+- Prometheus targets: `food-ordering-spring` (`backend.food-ordering.svc.cluster.local:8080/actuator/prometheus`) health `up`; `food-ordering-spring-pods` (2/2 backend pods via `backend-headless`) health `up`; `prometheus` health `up`.
+- Grafana dashboard `Food Ordering Application Performance` provisioned with 5 panels, all populated (request rate, P95 latency, 5xx rate = 0, backend pods available = 2, backend scrape target UP = 1); alert rule `Food Ordering API P95 Latency Above 1s` provisioned, evaluation value below 1s, state Normal (inactive) with no errors.
 
 Note: the `07-ingress.yaml` manifest was validated with `kubectl apply --dry-run=client`; it needs an NGINX Ingress Controller in the cluster. The NodePort Service works without it.
 

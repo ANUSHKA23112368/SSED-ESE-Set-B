@@ -19,6 +19,14 @@ data:
               namespace: food-ordering
               service: backend
 
+      - job_name: food-ordering-spring-pods
+        metrics_path: /actuator/prometheus
+        scrape_interval: 10s
+        dns_sd_configs:
+          - names: ['backend-headless.food-ordering.svc.cluster.local']
+            type: A
+            port: 8080
+
       - job_name: prometheus
         static_configs:
           - targets: ['localhost:9090']

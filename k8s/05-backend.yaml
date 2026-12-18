@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
         - name: backend
-          image: anushka2311/food-api:1.0.0
+          image: anushka2311/food-api:1.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -75,6 +75,23 @@ metadata:
     app: backend
 spec:
   type: ClusterIP
+  selector:
+    app: backend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+# Headless Service used by Prometheus DNS service discovery to scrape each backend pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-headless
+  namespace: food-ordering
+  labels:
+    app: backend
+spec:
+  clusterIP: None
   selector:
     app: backend
   ports:
