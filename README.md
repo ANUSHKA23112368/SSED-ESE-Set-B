@@ -375,7 +375,7 @@ Dashboard URL: http://localhost:30030/d/food-ordering-perf
 Provisioned from `grafana/alert-rule-latency.yaml` (folder **Food Ordering Alerts**, evaluation interval 1 minute):
 
 - Rule: **Food Ordering API P95 Latency Above 1s**
-- Condition: P95 latency from Query 2 is greater than 1 second, pending for 2 minutes.
+- Condition: P95 latency from Query 2 is greater than 1 second for 2 consecutive minutes.
 - False-alert protection: the expression only returns a latency value when the request rate is above 0.01 req/sec; otherwise it returns 0. Idle periods do not trigger the alert.
 - Evaluate the alert rule in Grafana at http://localhost:30030/alerting/list.
 
@@ -405,5 +405,4 @@ Tested on 18 December 2026 with Kind v0.25.0 (Kubernetes v1.31.2) and Docker Des
 - Prometheus targets: `food-ordering-spring` (`backend.food-ordering.svc.cluster.local:8080/actuator/prometheus`) health `up`; `food-ordering-spring-pods` (2/2 backend pods via `backend-headless`) health `up`; `prometheus` health `up`.
 - Grafana dashboard `Food Ordering Application Performance` provisioned with 5 panels, all populated (request rate, P95 latency, 5xx rate = 0, backend pods available = 2, backend scrape target UP = 1); alert rule `Food Ordering API P95 Latency Above 1s` provisioned, evaluation value below 1s, state Normal (inactive) with no errors.
 
-Note: the `07-ingress.yaml` manifest was validated with `kubectl apply --dry-run=client`; it needs an NGINX Ingress Controller in the cluster. The NodePort Service works without it.
 
