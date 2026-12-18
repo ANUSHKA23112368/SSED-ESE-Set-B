@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
         - name: backend
-          image: anushka23112368/food-api:1.0.0
+          image: anushka2311/food-api:1.0.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

@@ -252,24 +252,29 @@ All resources are in Namespace `food-ordering`.
 
 | Image | Dockerfile | Build stage | Runtime stage |
 |---|---|---|---|
-| `anushka23112368/food-api:1.0.0` | `backend/Dockerfile` | `maven:3.9-eclipse-temurin-17` | `eclipse-temurin:17-jre` |
-| `anushka23112368/food-ui:1.0.0` | `frontend/Dockerfile` | `node:20-alpine` | `nginx:1.27-alpine` |
+| `anushka2311/food-api:1.0.0` | `backend/Dockerfile` | `maven:3.9-eclipse-temurin-17` | `eclipse-temurin:17-jre` |
+| `anushka2311/food-ui:1.0.0` | `frontend/Dockerfile` | `node:20-alpine` | `nginx:1.27-alpine` |
 
-Registry link (after push): https://hub.docker.com/u/anushka23112368
+Registry link: https://hub.docker.com/u/anushka2311
 
-> Note: run `docker login` with your Docker Hub account before `docker push`. The images were built and tested locally in a Kind cluster; push them to Docker Hub to publish the registry links.
+Both images are pushed to Docker Hub:
+
+- `anushka2311/food-api:1.0.0` — digest `sha256:e9dfbff058aabea0d52611d1f33c1d3e2b46474f47401c7e1a7ae402cead255f`
+- `anushka2311/food-ui:1.0.0` — digest `sha256:5d8c26be9eb664609505e5db99e12f4c3a1d4377c5dbdbcc3ed1f9b64e65588d`
+
+> Note: run `docker login` with your Docker Hub account before `docker push`. The images were also loaded into a local Kind cluster and tested there.
 
 ### Build and push commands
 
 ```bash
 cd backend
-docker build -t anushka23112368/food-api:1.0.0 .
+docker build -t anushka2311/food-api:1.0.0 .
 cd ../frontend
-docker build -t anushka23112368/food-ui:1.0.0 .
+docker build -t anushka2311/food-ui:1.0.0 .
 
 docker login
-docker push anushka23112368/food-api:1.0.0
-docker push anushka23112368/food-ui:1.0.0
+docker push anushka2311/food-api:1.0.0
+docker push anushka2311/food-ui:1.0.0
 ```
 
 MySQL connection is configured with environment variables: `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`. The URL uses the Kubernetes Service DNS name `mysql.food-ordering.svc.cluster.local`.
@@ -302,7 +307,7 @@ kubectl apply -f k8s/08-prometheus.yaml -f k8s/09-grafana.yaml
 For a local Kind cluster, load the images instead of pulling them:
 
 ```bash
-kind load docker-image anushka23112368/food-api:1.0.0 anushka23112368/food-ui:1.0.0 --name food-ordering
+kind load docker-image anushka2311/food-api:1.0.0 anushka2311/food-ui:1.0.0 --name food-ordering
 ```
 
 ### Application URLs
