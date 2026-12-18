@@ -88,7 +88,7 @@ Create and apply Kubernetes manifests to deploy the application.
 
 - `kubectl get pods -n food-ordering` shows the application Pods Running/Ready.
 - `kubectl get svc -n food-ordering` shows the expected Services.
-- `kubectl get pvc -n food-ordering` shows the database PVC Bound, where dynamic provisioning is available.
+- `kubectl get pvc -n food-ordering` shows the database PVC Bound.
 - The frontend is accessible through the configured URL or port-forward.
 - The menu loads and a demo order request returns a successful response.
 
@@ -118,7 +118,7 @@ Continue working with the **same Online Food Ordering deployment from Q1**. Do n
 2. Ensure Spring Boot Actuator and the Micrometer Prometheus registry are enabled.
 3. Configure Prometheus to scrape the backend Service in the `food-ordering` Namespace.
 4. Verify that the backend scrape target is `UP`.
-5. Execute and explain these PromQL queries. The metric names below are standard Micrometer HTTP server metric names; adapt them only if the deployed instrumentation differs.
+5. Execute and explain these PromQL queries. The metric names below are standard Micrometer HTTP server metric names.
 
 **Query 1 — HTTP request rate**
 ```promql
@@ -149,7 +149,7 @@ Include the following panels:
 1. HTTP request rate over time.
 2. 95th percentile HTTP response latency.
 3. HTTP 5xx response rate.
-4. Backend Pod availability or readiness, if kube-state-metrics is available.
+4. Backend Pod availability or readiness.
 
 For each panel, provide a meaningful title, correct query, and suitable visualization.
 
@@ -160,7 +160,7 @@ Create one Grafana alert rule:
 - Alert condition: 95th percentile HTTP response latency exceeds 1 second for 2 consecutive minutes.
 - Use a minimum-traffic condition or explain how you avoid false alerts when there are no requests.
 - Configure an alert evaluation interval and a meaningful rule name.
-- Demonstrate the alert rule using a controlled test condition or simulated metric if necessary. External email delivery is not required.
+- Demonstrate the alert rule using a controlled test condition.
 
 ### Part D — Verification and Documentation (5 Marks)
 
@@ -280,7 +280,7 @@ Manifests are in `k8s/`:
 | `04-database.yaml` | MySQL Deployment + ClusterIP Service `mysql` |
 | `05-backend.yaml` | Backend Deployment (2 replicas, CPU/memory requests+limits, `/health` liveness+readiness probes) + ClusterIP Service `backend` |
 | `06-frontend.yaml` | Frontend Deployment (2 replicas, resources, probes) + NodePort Service `frontend` (30080) |
-| `07-ingress.yaml` | Ingress `food-ordering.local` -> `frontend:80` (needs an Ingress controller) |
+| `07-ingress.yaml` | Ingress `food-ordering.local` -> `frontend:80` |
 | `08-prometheus.yaml` | Prometheus ConfigMap, Deployment and NodePort Service (30090) |
 | `09-grafana.yaml` | Grafana provisioning ConfigMaps (datasource, dashboard, alert rule), Deployment and NodePort Service (30030) |
 
@@ -303,7 +303,7 @@ kind load docker-image anushka2311/food-api:1.0.1 anushka2311/food-ui:1.0.0 --na
 - Frontend (NodePort): http://localhost:30080
 - Frontend via port-forward: `kubectl port-forward -n food-ordering svc/frontend 8080:80` -> http://localhost:8080
 - Backend API (port-forward): `kubectl port-forward -n food-ordering svc/backend 8081:8080` -> http://localhost:8081/api/menu
-- Ingress (with NGINX Ingress Controller): http://food-ordering.local (map `127.0.0.1 food-ordering.local` in hosts file)
+- Ingress: http://food-ordering.local (map `127.0.0.1 food-ordering.local` in hosts file)
 - Prometheus: http://localhost:30090
 - Grafana: http://localhost:30030 (admin / admin123)
 
@@ -335,7 +335,7 @@ curl http://localhost:30080/actuator/prometheus
 `prometheus/prometheus.yml` (also embedded in `k8s/08-prometheus.yaml` ConfigMap) contains three scrape jobs:
 
 - `food-ordering-spring`: scrapes the backend Service at `backend.food-ordering.svc.cluster.local:8080/actuator/prometheus` every 10s.
-- `food-ordering-spring-pods`: uses DNS service discovery on the `backend-headless` headless Service to scrape each backend pod (`/actuator/prometheus`, port 8080). This gives per-pod `up` metrics for the pod availability panel without kube-state-metrics.
+- `food-ordering-spring-pods`: uses DNS service discovery on the `backend-headless` headless Service to scrape each backend pod (`/actuator/prometheus`, port 8080). This gives per-pod `up` metrics for the pod availability panel.
 - `prometheus`: scrapes Prometheus itself at `localhost:9090/metrics`.
 
 Check the target status at http://localhost:30090/targets (all targets must be `UP`).
@@ -365,7 +365,7 @@ The dashboard export is `grafana/dashboard.json` and is provisioned by `k8s/09-g
 1. HTTP Request Rate (timeseries) — Query 1.
 2. 95th Percentile HTTP Response Latency (timeseries, 1s threshold line) — Query 2 (uses `http_server_requests_seconds_bucket`, enabled by the percentile-histogram setting).
 3. HTTP 5xx Response Rate (timeseries) — Query 3 with `or on() vector(0)` so the panel renders 0 when no 5xx errors occurred.
-4. Backend Pod Availability (stat) — `sum(up{job="food-ordering-spring-pods"})`: number of backend pod scrape targets that are UP, discovered through the `backend-headless` Service. kube-state-metrics is not installed, so pod availability is derived from per-pod Prometheus scrape health.
+4. Backend Pod Availability (stat) — `sum(up{job="food-ordering-spring-pods"})`: number of backend pod scrape targets that are UP, discovered through the `backend-headless` Service. Pod availability comes from per-pod Prometheus scrape health.
 5. Backend Scrape Targets UP (stat) — `sum(up{job="food-ordering-spring"})` (the backend Service scrape target).
 
 Dashboard URL: http://localhost:30030/d/food-ordering-perf
@@ -377,9 +377,9 @@ Provisioned from `grafana/alert-rule-latency.yaml` (folder **Food Ordering Alert
 - Rule: **Food Ordering API P95 Latency Above 1s**
 - Condition: P95 latency from Query 2 is greater than 1 second, pending for 2 minutes.
 - False-alert protection: the expression only returns a latency value when the request rate is above 0.01 req/sec; otherwise it returns 0. Idle periods do not trigger the alert.
-- No external email notification is configured. Evaluate it in Grafana at http://localhost:30030/alerting/list.
+- Evaluate the alert rule in Grafana at http://localhost:30030/alerting/list.
 
-For a controlled test, generate traffic while adding delay, or lower the threshold temporarily; the rule shows Pending then Firing after 2 minutes above 1s.
+For a controlled test, generate traffic while adding delay, or lower the threshold temporarily; the rule moves to Firing after 2 minutes above 1s.
 
 ### Reproduce monitoring
 
