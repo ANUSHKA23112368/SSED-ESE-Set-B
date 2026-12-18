@@ -2,6 +2,10 @@
 
 ## Task: Deployment of Fullstack Applications in Kubernetes
 
+> **Submitted by: ANUSHKA GAUR** — Roll No. **202401100400043** — Branch **AIML A** — Year **3rd Year**
+>
+> GitHub: [ANUSHKA23112368](https://github.com/ANUSHKA23112368) · Fork: [SSED-ESE-Set-B](https://github.com/ANUSHKA23112368/SSED-ESE-Set-B) · Pull Request: [#5](https://github.com/atindeRR/SSED-ESE-Set-B/pull/5) · Docker Hub: [anushka2311](https://hub.docker.com/u/anushka2311) · Screenshots: [submission-evidence](https://github.com/ANUSHKA23112368/SSED-ESE-Set-B/tree/ANUSHKA-GAUR-AIML-A-202401100400043-ESE-PR/submission-evidence)
+
 | Particular | Details |
 |---|---|
 | Task | Deployment and Monitoring of an Online Food Ordering System |
@@ -212,12 +216,39 @@ Create one Grafana alert rule:
 
 | Particular | Details |
 |---|---|
+| Particular | Details |
+|---|---|
 | Student Name | ANUSHKA GAUR |
 | Program / Section | AIML A |
+| Year | 3rd Year |
 | University Roll Number | 202401100400043 |
 | Subject | SSED (AI316B) — ESE Set B |
+| Repository owned by | ANUSHKA23112368 (ANUSHKA GAUR) |
+| GitHub Profile | https://github.com/ANUSHKA23112368 |
 | Forked Repository | https://github.com/ANUSHKA23112368/SSED-ESE-Set-B |
-| Pull Request | ANUSHKA GAUR-AIML A -202401100400043-ESE-PR |
+| Working Branch | `ANUSHKA-GAUR-AIML-A-202401100400043-ESE-PR` |
+| Pull Request | https://github.com/atindeRR/SSED-ESE-Set-B/pull/5 |
+| PR Title | ANUSHKA GAUR-AIML A -202401100400043-ESE-PR |
+| Docker Hub Profile | https://hub.docker.com/u/anushka2311 |
+| Backend Image (Docker Hub) | https://hub.docker.com/r/anushka2311/food-api |
+| Frontend Image (Docker Hub) | https://hub.docker.com/r/anushka2311/food-ui |
+| Submission Document (Word) | https://github.com/ANUSHKA23112368/SSED-ESE-Set-B/blob/ANUSHKA-GAUR-AIML-A-202401100400043-ESE-PR/ANUSHKA-GAUR-202401100400043-SSED-ESE-Set-B-Submission.docx |
+| Screenshots Folder | https://github.com/ANUSHKA23112368/SSED-ESE-Set-B/tree/ANUSHKA-GAUR-AIML-A-202401100400043-ESE-PR/submission-evidence |
+
+### All Links
+
+| Item | Link |
+|---|---|
+| GitHub Profile | https://github.com/ANUSHKA23112368 |
+| Forked Repository | https://github.com/ANUSHKA23112368/SSED-ESE-Set-B |
+| Working Branch | https://github.com/ANUSHKA23112368/SSED-ESE-Set-B/tree/ANUSHKA-GAUR-AIML-A-202401100400043-ESE-PR |
+| Pull Request | https://github.com/atindeRR/SSED-ESE-Set-B/pull/5 |
+| Docker Hub Profile | https://hub.docker.com/u/anushka2311 |
+| Backend Image | https://hub.docker.com/r/anushka2311/food-api |
+| Frontend Image | https://hub.docker.com/r/anushka2311/food-ui |
+| Submission Document (Word) | https://github.com/ANUSHKA23112368/SSED-ESE-Set-B/blob/ANUSHKA-GAUR-AIML-A-202401100400043-ESE-PR/ANUSHKA-GAUR-202401100400043-SSED-ESE-Set-B-Submission.docx |
+| Screenshots Folder | https://github.com/ANUSHKA23112368/SSED-ESE-Set-B/tree/ANUSHKA-GAUR-AIML-A-202401100400043-ESE-PR/submission-evidence |
+| Application URLs | http://localhost:30080 (frontend), http://localhost:8081/api/menu (backend via port-forward), http://localhost:30090 (Prometheus), http://localhost:30030 (Grafana) |
 
 ## Architecture
 
